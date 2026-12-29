@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Saúde mental e trabalho | Amanda Gomes</title>
+<meta name="description" content="Estudo de caso de RH com dados oficiais do INSS: quem se afasta por saúde mental, por quê, quanto custa e o que a empresa deve fazer.">
+<link rel="icon" href="marca/icone.svg">
+<link rel="stylesheet" href="marca/painel.css">
+<style>
+.grafs.ins{grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));margin-top:0}
+.ins button{font:inherit;color:inherit;text-align:left;background:#fff;border:1px solid var(--linha);border-radius:8px;padding:14px 16px;cursor:pointer;display:flex;flex-direction:column;min-height:0}
+.ins button:hover{border-color:var(--roxo)}
+.ins small{font-size:13px;color:var(--suave)}
+.ins strong{font-size:27px;line-height:1.2;color:var(--roxo)}
+.ins b{font-size:15.5px;line-height:1.3;margin:4px 0 8px}
+.ins span{font-size:14px;line-height:1.4}
+.ins em{font-style:normal;font-weight:600;color:#c42f65}
+.palco .grafs.ins{grid-auto-flow:row;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:minmax(0,1fr)}
+.lista{overflow:auto}
+.lista td,.lista th{white-space:nowrap}
+.lista td:first-child{white-space:normal;min-width:150px}
+.lista a{color:var(--roxo)}
+.palco .lista{flex:1;min-height:0}
+.palco .lista table{font-size:13px}
+#acao{margin:-6px 0 12px;font-size:15px}
+#acao b{color:#c42f65}
+[hidden]{display:none!important}
+.sim{display:grid;grid-template-columns:1fr 1fr;gap:12px 18px;margin-top:12px}
+.sim label{font-size:13px}
+.sim input{display:block;width:100%;margin-top:3px;font:inherit;font-size:16px;padding:7px 10px;border:1px solid var(--cinza);border-radius:6px;color:var(--tinta);background:#fff}
+.conta{font-size:13px;color:var(--suave);margin:12px 0 0}
+</style>
+</head>
+<body>
+<div class="pag">
+<header>
+  <div class="marca"><img src="marca/simbolo-fundo-escuro.svg" alt=""><div><h1>Saúde mental e trabalho</h1><p id="contexto">Estudo de caso para o RH</p></div></div>
+  <div class="filtros">
+    <label>Estado<select id="area"><option value="">Todos</option></select></label>
+    <label>Sexo<select id="sexo"><option value="">Todos</option><option value="F">Mulheres</option><option value="M">Homens</option></select></label>
+  </div>
+</header>
+<nav role="tablist" aria-label="Páginas do painel"></nav>
+<main id="conteudo" role="tabpanel">
+  <p id="frase" aria-live="polite">Carregando os dados…</p>
+  <p id="acao" hidden></p>
+  <div class="cartoes"></div>
+  <div class="grafs"></div>
+</main>
+<footer><span id="fonte">Fonte: INSS e IBGE.</span>
+  <a href="https://github.com/amandagomesdasilva95-hub/saude-mental-trabalho">Ver código e regras de cálculo</a> · Amanda Gomes</footer>
+</div>
+<div id="dica"></div>
+<script src="marca/painel.js"></script>
+<script>
+"use strict";
+let D, MESES;
+const MIN = 10;   // grupos com menos de 10 pessoas não aparecem
+const SIM = {n: 500, salario: 0, cobertura: 50, reducao: 20, programa: 10000}; // valores iniciais do simulador
+const FAIXAS = ["Até 19 anos", "20 a 29 anos", "30 a 39 anos", "40 a 49 anos", "50 a 59 anos", "60 anos ou mais"];
+const s = (ls, k) => ls.reduce((t, l) => t + l[k], 0), div = (a, b) => b ? a / b : 0;
+const mil = v => "R$ " + num(v), rot = m => MES[+m.slice(5, 7) - 1] + "/" + m.slice(2, 4), sinal = v => (v > 0 ? "+" : "") + pct(v);
+const quando = t => t.slice(8, 10) + "/" + t.slice(5, 7) + ", " + t.slice(11, 13) + "h" + t.slice(14, 16);
+const parcela = ls => div(s(ls, "qt_saude_mental"), s(ls, "qt_afastamento") - s(ls, "qt_sem_diagnostico"));
+
+function bloco(titulo, html) {
+  const e = document.createElement("section"); e.className = "graf"; e.innerHTML = `<h2>${titulo}</h2>${html}`; $(".grafs").append(e); return e;
+}
+const tabela = (titulo, cab, linhas) => bloco(titulo, `<div class="lista" tabindex="0"><table><tr>${cab.map(c => `<th>${c}</th>`).join("")}</tr>${linhas.map(l => `<tr>${l.map(c => `<td>${c}</td>`).join("")}</tr>`).join("")}</table></div>`);
+
+/* mesma conta de src/custo.py: 15 dias pagos pela empresa, adicional de quem cobre a ausência e 8% de FGTS */
+function custo(salario, dias, adicional) {
+  const dia = salario / 30, pagos = dia * 15, cobertura = dia * (15 + dias) * adicional;
+  return {pagos, cobertura, fgts: (pagos + cobertura) * .08, total: (pagos + cobertura) * 1.08};
+}
+const ONDE = {trabalho: 4, tendencia: 1, custo: 5, sexo: 2, idade: 2, motivos: 3};
+const ABAS = [
+  ["Insights", () => ({
+    frase: `O que os dados mostram e o que o RH deve fazer. Dados até ${rot(D.resumo.ultimo_mes)}.`, cartoes: [],
+    graf() { $(".grafs").classList.add("ins"); for (const i of D.insights) { const b = document.createElement("button"); b.type = "button"; b.title = i.importa + "\nLimite: " + i.limite;
+      b.innerHTML = `<small>${esc(i.tema)}</small><strong>${esc(i.destaque)}</strong><b>${esc(i.titulo)}</b><span><em>O que fazer:</em> ${esc(i.fazer)}</span>`; b.onclick = () => { aba = ONDE[i.cd]; desenhar(); }; $(".grafs").append(b); } }})],
+  ["Tendência", c => { const v = s(c.a, "qt_saude_mental") / s(c.b, "qt_saude_mental") - 1, pa = parcela(c.a), pb = parcela(c.b), d = pa - pb; return {
+    frase: `${c.nome}: ${num(s(c.a, "qt_saude_mental"))} afastamentos por saúde mental em 12 meses, ${Math.abs(v) < .005 ? "o mesmo" : pct(Math.abs(v)) + (v > 0 ? " a mais" : " a menos")} que no período anterior.`,
+    acao: v > .03 ? "o problema está crescendo aqui: antecipe as ações de prevenção." : v < -.03 ? "descubra o que melhorou e mantenha as ações que funcionaram." : "o nível se mantém alto: trate como custo permanente, com meta anual.",
+    cartoes: [["Afastamentos em 12 meses", num(s(c.a, "qt_saude_mental")), "por saúde mental"], ["Variação", sinal(v), "contra os 12 meses anteriores"], ["Parcela do total", pct(pa), (d > 0 ? "+" : "") + num(100 * d, 1) + " ponto em 12 meses"], ["Duração média", num(div(s(c.a, "qt_dia_saude_mental"), s(c.a, "qt_saude_mental_com_prazo"))) + " dias", "pagos pelo INSS"]],
+    graf() { const por = MESES.map(m => [rot(m), c.ls.filter(l => l.dt_mes === m)]);
+      linhas("Parcela dos afastamentos causada por saúde mental", [{nome: "Parcela", cor: ROXO, dados: por.map(([m, l]) => [m, parcela(l)])}], pct);
+      colunas("Afastamentos por saúde mental em cada mês", [{nome: "Afastamentos", cor: ROXO, dados: por.map(([m, l]) => [m, s(l, "qt_saude_mental")])}], num); }}; }],
+  ["Quem se afasta", c => { const tx = ls => 1000 * div(s(ls, "qt_saude_mental"), s(ls, "qt_empregado")), t = tx(c.taxas), f = tx(c.uf.filter(l => l.tp_sexo === "F")), m = tx(c.uf.filter(l => l.tp_sexo === "M"));
+    const est = [...new Set(D.taxas.map(l => l.nm_uf))].map(u => { const l = D.taxas.filter(x => x.nm_uf === u && (!c.sx || x.tp_sexo === c.sx)); return {id: u, nome: l[0].nm_uf_exibicao, v: tx(l)}; }).sort((a, b) => b.v - a.v);
+    const pos = est.findIndex(e => e.id === c.u), lista = pos > 9 ? [...est.slice(0, 9), est[pos]] : est.slice(0, 10);
+    const id = FAIXAS.map(n => { const l = c.idades.filter(x => x.nm_faixa_etaria === n); return {nome: n, q: s(l, "qt_saude_mental"), v: div(s(l, "qt_saude_mental"), s(l, "qt_afastamento_com_diagnostico"))}; }).filter(x => x.q >= MIN), topo = id.slice().sort((a, b) => b.v - a.v)[0]; return {
+    frase: `${c.nome}: ${num(t, 1)} afastamentos por mil empregados ao ano` + (c.sx ? "." : `. Entre mulheres são ${num(f, 1)} e entre homens, ${num(m, 1)}.`),
+    acao: "compare carga, jornada e denúncias entre grupos da mesma área. Nunca use estes dados para contratar ou promover.",
+    cartoes: [["Taxa por mil empregados", num(t, 1), "ao ano"], ["Mulheres", num(f, 1), "por mil empregadas"], ["Homens", num(m, 1), "por mil empregados"], ["Idade com maior parcela", topo ? topo.nome.replace(" anos", "") : "sem dados", topo ? pct(topo.v) + " dos afastamentos" : ""]],
+    graf() { barras("Parcela da saúde mental nos afastamentos de cada idade", id, pct, false, topo && topo.nome); barras(pos > 9 ? `Taxa por mil empregados: 9 maiores e ${est[pos].nome} (${pos + 1}º)` : "Taxa por mil empregados: 10 maiores estados", lista, v => num(v, 1)); }}; }],
+  ["Motivos", c => { const g = [...new Set(D.motivos.map(l => l.nm_motivo))].map(n => { const l = c.motivos.filter(x => x.nm_motivo === n); return {nome: n, v: s(l, "qt_afastamento"), d: div(s(l, "qt_dia_afastado"), s(l, "qt_afastamento_com_prazo"))}; }).filter(x => x.v >= MIN).sort((a, b) => b.v - a.v);
+    const t = s(g, "v"), l = g.slice().sort((a, b) => b.d - a.d)[0], dois = div(g[0].v + (g[1] ? g[1].v : 0), t); return {
+    frase: `${c.nome}: ${g[0].nome.toLowerCase()} é o principal motivo, com ${pct(g[0].v / t)} dos afastamentos por saúde mental.`,
+    acao: "ofereça consulta rápida com psicólogo ou psiquiatra e treine gestores para notar os primeiros sinais.",
+    cartoes: [["Principal motivo", g[0].nome, num(g[0].v) + " afastamentos"], ["Dois maiores motivos", pct(dois), "dos afastamentos"], ["Maior duração", num(l.d) + " dias", l.nome], ["Duração média", num(div(s(c.motivos, "qt_dia_afastado"), s(c.motivos, "qt_afastamento_com_prazo"))) + " dias", "pagos pelo INSS"]],
+    graf() { barras("Afastamentos por motivo, em 12 meses", g, num, false); barras("Duração média por motivo, em dias pagos pelo INSS", g.map(x => ({nome: x.nome, v: x.d})), num, false, l.nome); }}; }],
+  ["Ligados ao trabalho", c => { const q = s(c.a, "qt_saude_mental_trabalho"), qb = s(c.b, "qt_saude_mental_trabalho"), v = div(q, qb) - 1, p = ls => div(s(ls, "qt_saude_mental_trabalho"), s(ls, "qt_saude_mental")), ult = c.a.filter(l => l.dt_mes === MESES[MESES.length - 1]);
+    const g = [...new Set(D.motivos.map(l => l.nm_motivo))].map(n => { const l = c.motivos.filter(x => x.nm_motivo === n); return {nome: n, q: s(l, "qt_afastamento_trabalho"), v: div(s(l, "qt_afastamento_trabalho"), s(l, "qt_afastamento"))}; }).filter(x => x.q >= MIN).sort((a, b) => b.v - a.v); return {
+    frase: q < MIN || qb < MIN ? `${c.nome}: poucos casos reconhecidos como ligados ao trabalho para medir variação.` : `${c.nome}: ${num(q)} afastamentos por saúde mental foram ligados ao trabalho em 12 meses, ${v > 0 ? "alta" : "queda"} de ${pct(Math.abs(v))}.`,
+    acao: "inclua carga de trabalho, metas e assédio no mapa de riscos da empresa e registre o que foi feito.",
+    cartoes: [["Ligados ao trabalho", q < MIN ? "menos de 10" : num(q), "em 12 meses"], ["Período anterior", qb < MIN ? "menos de 10" : num(qb), "12 meses antes"], ["Parcela em 12 meses", pct(p(c.a)), "era " + pct(p(c.b))], ["Parcela no último mês", pct(p(ult)), rot(MESES[MESES.length - 1])]],
+    graf() { linhas("Parcela dos afastamentos por saúde mental ligada ao trabalho", [{nome: "Parcela", cor: ROXO, dados: MESES.map(m => [rot(m), p(c.ls.filter(l => l.dt_mes === m))])}], pct);
+      g.length ? barras("Parcela ligada ao trabalho, por motivo", g, pct, false, g[0].nome) : bloco("Parcela ligada ao trabalho, por motivo", "<p>Menos de 10 casos por motivo com esses filtros.</p>"); }}; }],
+  ["Simulador de custo", c => { const taxa = div(s(c.taxas, "qt_saude_mental"), s(c.taxas, "qt_empregado")), dias = div(s(c.a, "qt_dia_saude_mental"), s(c.a, "qt_saude_mental_com_prazo")), ref = D.salarios.find(l => l.nm_uf === (c.u ? c.nomeUf : "Brasil")).vl_salario_med_brl, sal = SIM.salario || ref;
+    const k = custo(sal, dias, SIM.cobertura / 100), casos = SIM.n * taxa, ano = casos * k.total, eco = ano * SIM.reducao / 100, saldo = eco - SIM.programa, empate = div(SIM.programa, ano); return {
+    frase: `Uma empresa com ${num(SIM.n)} empregados deve ter ${num(casos, 1)} ${casos < 2 ? "afastamento" : "afastamentos"} por saúde mental ao ano, com custo direto de ${mil(ano)}.`,
+    acao: !SIM.programa ? "informe o custo do programa para ver se ele se paga." : saldo >= 0 ? `o programa se paga só com o custo direto. Sobram ${mil(saldo)} por ano.` : empate <= 1 ? `reduza o custo do programa para até ${mil(eco)} ou mostre outros ganhos, como menos demissões e mais produção.` : `o programa custa mais que todos os afastamentos juntos. Só se justifica com outros ganhos, como menos demissões e mais produção.`,
+    cartoes: [["Custo por afastamento", mil(k.total), num(dias + 15) + " dias de ausência"], ["Custo direto por ano", mil(ano), num(casos, 1) + (casos < 2 ? " afastamento" : " afastamentos")], ["Economia esperada", mil(eco), "com " + num(SIM.reducao) + "% menos casos"], ["Resultado", (saldo < 0 ? "-" : "") + mil(Math.abs(saldo)), SIM.programa ? "empata com " + num(100 * empate) + "% de redução" : "sem custo do programa"]],
+    graf() { const campo = (id, nome, v, min, max, passo) => `<label>${nome}<input id="s-${id}" type="number" inputmode="decimal" min="${min}" max="${max}" step="${passo}" value="${v}"></label>`;
+      const e = bloco("Preencha com os dados da sua empresa", `<div class="sim">${campo("n", "Número de empregados", SIM.n, 1, 1000000, 1)}${campo("salario", "Salário médio (R$)", Math.round(sal), 1000, 100000, 1)}${campo("cobertura", "Custo a mais de quem cobre (%)", SIM.cobertura, 0, 300, 1)}${campo("reducao", "Redução esperada de casos (%)", SIM.reducao, 0, 100, 1)}${campo("programa", "Custo anual do programa (R$)", SIM.programa, 0, 100000000, 1)}</div>
+        <p class="conta">Custo = 15 dias pagos pela empresa + adicional de quem cobre a ausência + 8% de FGTS. Os 50% iniciais são o adicional mínimo de hora extra. A redução de casos é uma meta sua, não um resultado garantido.</p>`);
+      e.querySelectorAll("input").forEach(i => i.onchange = () => { const v = +i.value; if (i.value === "" || !(v >= +i.min)) { desenhar(); return; } SIM[i.id.slice(2)] = Math.min(v, +i.max); const id = i.id; setTimeout(() => { const f = document.activeElement.id; desenhar(); const a = document.getElementById(f || id); if (a) a.focus(); }); });
+      barras("De onde vem o custo de cada afastamento", [{nome: "Quem cobre a ausência", v: k.cobertura}, {nome: "15 dias pagos pela empresa", v: k.pagos}, {nome: "FGTS", v: k.fgts}].sort((a, b) => b.v - a.v), mil, false); }}; }],
+  ["Pipeline", () => { const r = D.resumo, sem = MESES.map(m => { const l = D.meses.filter(x => x.dt_mes === m); return [rot(m), div(s(l, "qt_sem_diagnostico"), s(l, "qt_afastamento"))]; }), u = sem[sem.length - 1][1]; return {
+    frase: `${num(r.lidos)} afastamentos lidos em ${num(r.meses)} arquivos do INSS, somados sem guardar dados de pessoas.`,
+    acao: u > .04 ? `atenção à fonte: os registros sem diagnóstico chegaram a ${pct(u)}. Compare parcelas só entre quem tem diagnóstico.` : "a fonte está estável. Mantenha a verificação diária.",
+    cartoes: [["Último mês do INSS", rot(r.ultimo_mes), num(r.meses) + " meses carregados"], ["Última verificação", quando(r.referencia), "todos os dias"], ["Meses novos", num(r.novos), "na última execução"], ["Testes de qualidade", Object.values(r.testes).filter(x => !x).length + " de " + Object.keys(r.testes).length, "aprovados"]],
+    graf() { linhas("Registros sem diagnóstico na fonte", [{nome: "Sem diagnóstico", cor: ROXO, dados: sem}], pct);
+      tabela("Últimos meses carregados (todos os segurados)", ["Mês", "Afastamentos", "Saúde mental"], D.cargas.slice(0, 10).map(l => [rot(l.dt_mes), num(l.qt_afastamento_total), num(l.qt_saude_mental_total)])); }}; }]];
+const FONTES = ["Fonte: INSS e IBGE. Só empregados com carteira. Clique em um insight para ver a evidência. Passe o mouse para ver os limites.", "A parcela não conta registros sem diagnóstico. Uma pessoa pode ter mais de um afastamento. Fonte: INSS.",
+  "O estado é o informado pelo INSS e pode ser o da agência, não o da residência. Total de empregados: IBGE, com divisão por sexo do Censo 2022. Fonte: INSS.", "Motivo é o diagnóstico informado no pedido. Grupos com menos de 10 casos não aparecem. Fonte: INSS.",
+  "Ligado ao trabalho: auxílio por acidente ou doença do trabalho (código 91). A alta pode refletir mudança na análise do INSS. Fonte: INSS.", "Não inclui rotatividade, queda de produção, plano de saúde nem processos. Fonte: INSS e IBGE.", "Fonte: INSS, benefícios concedidos."];
+
+function desenhar() {
+  const u = $("#area").value, sx = $("#sexo").value, f = l => (!u || l.nm_uf === u) && (!sx || l.tp_sexo === sx), geral = aba === 0 || aba === ABAS.length - 1, n = MESES.length;
+  const nomeUf = u && $("#area").selectedOptions[0].text, ls = D.meses.filter(f), em = ms => { const x = new Set(ms); return ls.filter(l => x.has(l.dt_mes)); };
+  const nome = [nomeUf || "Brasil", {F: "mulheres", M: "homens"}[sx]].filter(Boolean).join(", ");
+  const p = ABAS[aba][1]({u, sx, nome, nomeUf, ls, a: em(MESES.slice(n - 12)), b: em(MESES.slice(n - 24, n - 12)), taxas: D.taxas.filter(f), uf: D.taxas.filter(l => !u || l.nm_uf === u), idades: D.idades.filter(f), motivos: D.motivos.filter(f)});
+  $(".filtros").hidden = geral; $(".grafs").classList.remove("ins"); // insights e pipeline tratam do país inteiro
+  $("#acao").hidden = !p.acao; $("#acao").innerHTML = p.acao ? "<b>O que fazer:</b> " + p.acao : "";
+  $("#fonte").textContent = FONTES[aba];
+  mostrar({...p, contexto: geral ? "Estudo de caso para o RH" : nome + ": empregados com carteira"});
+}
+fetch("dados.json").then(r => { if (!r.ok) throw r.status; return r.json(); }).then(d => {
+  D = {...d}; for (const k of ["meses", "motivos", "idades", "taxas", "salarios", "cargas"]) D[k] = abrir(d[k]);
+  MESES = [...new Set(D.meses.map(l => l.dt_mes))].sort();
+  [...new Map(D.taxas.map(l => [l.nm_uf_exibicao, l.nm_uf]))].sort((a, b) => a[0].localeCompare(b[0])).forEach(([n, v]) => $("#area").add(new Option(n, v)));
+  iniciar(ABAS);
+}).catch(semDados);
+</script>
+</body>
+</html>

@@ -1,0 +1,67 @@
+/* Identidade visual: roxo é a série principal, azul a segunda e rosa só o destaque. */
+:root{--roxo:#5b2fd0;--azul:#2a8cf0;--rosa:#e0457b;--noite:#1e1546;--cinza:#c9c6d6;--tinta:#1c1830;--suave:#5e5a70;--linha:#e4e1ef;--fundo:#f6f5fb}
+*{box-sizing:border-box}
+body{margin:0;background:var(--fundo);color:var(--tinta);font:15px/1.45 "Segoe UI",system-ui,-apple-system,sans-serif}
+.pag{max-width:1240px;margin:0 auto;padding:24px 20px 32px}
+header{display:flex;flex-wrap:wrap;gap:12px 16px;justify-content:space-between;align-items:center;background:var(--noite);color:#fff;border-radius:10px;padding:12px 18px}
+.marca{display:flex;gap:14px;align-items:center;color:inherit;text-decoration:none}
+.capa{align-self:end;color:#fff;border:1px solid #8f83c4;border-radius:6px;padding:7px 12px;text-decoration:none;font-size:14px}
+.capa:hover{background:#2f2366}
+.marca img{width:40px;height:40px}
+h1{font-size:22px;margin:0}
+header p{margin:0;font-size:13px;color:#cfc8ee}
+.filtros{display:flex;flex-wrap:wrap;gap:12px}
+header label{color:#cfc8ee}
+label{font-size:12px;color:var(--suave);display:block}
+select{display:block;margin-top:3px;font:inherit;padding:7px 10px;border:1px solid var(--cinza);border-radius:6px;background:#fff;color:var(--tinta);min-width:120px}
+nav[role=tablist]{display:flex;gap:4px;margin:10px 0 12px;border-bottom:1px solid var(--linha);overflow-x:auto}
+nav[role=tablist][hidden]{display:block;border:0;margin:0 0 12px}
+nav[hidden] button{display:none}
+nav button{font:inherit;background:none;border:0;border-bottom:3px solid transparent;padding:9px 14px;color:var(--suave);cursor:pointer;white-space:nowrap}
+nav button[aria-selected=true]{color:var(--roxo);border-color:var(--roxo);font-weight:600}
+:focus-visible{outline:2px solid var(--azul);outline-offset:2px}
+#frase{font-size:18px;margin:0 0 14px;font-weight:600}
+.cartoes{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px}
+.cartao,.graf{background:#fff;border:1px solid var(--linha);border-radius:8px;padding:14px 16px}
+.cartao p{margin:0;font-size:13px;color:var(--suave)}
+.cartao b{display:block;font-size:27px;margin:1px 0}
+.cartao small{font-size:13px;color:var(--suave)}
+.grafs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,350px),1fr));gap:14px;margin-top:14px}
+.graf h2{font-size:15px;margin:0}
+.leg{min-height:22px;font-size:13px;color:var(--suave)}
+.leg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin:0 5px 0 0}
+.leg span{margin-right:14px}
+svg{display:block;width:100%;height:300px;overflow:visible}
+svg text{font-size:12px;fill:var(--suave)}
+svg text.v{fill:var(--tinta);font-weight:600}
+.barra{cursor:pointer}
+details{margin-top:8px;font-size:13px}
+summary{cursor:pointer;color:var(--suave)}
+.rol{max-height:220px;overflow:auto}
+table{border-collapse:collapse;width:100%;margin-top:6px}
+td,th{text-align:right;padding:3px 8px;border-bottom:1px solid var(--linha);font-variant-numeric:tabular-nums}
+td:first-child,th:first-child{text-align:left}
+#dica{position:fixed;pointer-events:none;background:var(--noite);color:#fff;font-size:13px;padding:7px 10px;border-radius:6px;opacity:0;z-index:9;white-space:pre-line}
+footer{margin-top:18px;font-size:13px;color:var(--suave)}
+footer a{color:var(--roxo)}
+@media (max-width:600px){.cartao b{font-size:19px}}
+
+/* Em telas largas, o painel vira uma página 16:9 de 1280 x 720, ajustada ao tamanho da janela. */
+.palco{overflow:hidden}
+.palco .pag{position:absolute;width:1280px;height:720px;max-width:none;margin:0;padding:16px 24px 10px;display:flex;flex-direction:column;transform-origin:0 0}
+.palco header{padding:8px 18px}
+.palco .capa{padding:3px 12px}
+.palco select{padding:4px 8px;margin-top:1px}
+.palco nav[role=tablist]{margin:6px 0 10px;flex:none;overflow:visible}
+.palco nav button{padding:7px 13px}
+.palco #frase{margin-bottom:10px}
+.palco main{flex:1;min-height:0;display:flex;flex-direction:column}
+.palco .cartao{padding:9px 16px}
+.palco .cartao b{font-size:25px;line-height:1.25}
+.palco .grafs{flex:1;min-height:0;margin-top:12px;grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
+.palco .graf{display:flex;flex-direction:column;min-height:0;position:relative;padding:11px 16px 9px}
+.palco .graf svg{flex:1;min-height:0;height:0}
+.palco details{margin-top:5px}
+.palco details[open] .rol{position:absolute;inset:38px 10px 34px;max-height:none;background:#fff;border:1px solid var(--linha);border-radius:6px;padding:4px 8px}
+.palco footer{margin-top:8px;font-size:12px;line-height:1.35}
+svg text.claro{fill:#fff}

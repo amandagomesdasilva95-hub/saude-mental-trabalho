@@ -1,0 +1,61 @@
+name: Pipeline
+
+on:
+  schedule:
+    - cron: "23 11 * * *"  # todo dia, às 8h23 em Brasília: o INSS não tem data fixa para publicar
+  push:
+    branches: [main]
+    paths-ignore: ["README.md", "imagens/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: read
+
+concurrency:
+  group: pipeline
+
+jobs:
+  carga:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    outputs:
+      site: ${{ steps.site.outputs.ativo }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: { python-version: "3.13", cache: pip }
+      - run: pip install -r requirements.txt
+      - name: Testar o código
+        run: python -m pytest -q
+      # banco da última execução; sem ele, a carga recomeça pelos totais do repositório
+      - uses: actions/cache@v6
+        with:
+          path: lake
+          key: saude-${{ hashFiles('src/extrair.py', 'sql/tb_silver_afastamentos.sql', 'dados/**') }}-${{ github.run_id }}
+          restore-keys: saude-${{ hashFiles('src/extrair.py', 'sql/tb_silver_afastamentos.sql', 'dados/**') }}-
+      - name: Buscar meses novos, somar, testar e gerar insights
+        run: python src/pipeline.py
+      - name: Publicar o resumo
+        run: cat saida/relatorio.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-pages-artifact@v5
+        with: { path: saida/painel }
+      - name: Verificar se o GitHub Pages está ativo
+        id: site
+        run: if gh api "repos/$GITHUB_REPOSITORY/pages" --silent; then echo "ativo=sim" >> "$GITHUB_OUTPUT"; fi
+        env: { GH_TOKEN: "${{ github.token }}" }
+
+  publicar:
+    needs: carga
+    if: needs.carga.outputs.site == 'sim'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.site.outputs.page_url }}
+    steps:
+      - id: site
+        uses: actions/deploy-pages@v5
