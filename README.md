@@ -4,13 +4,13 @@
 
 [![Pipeline](https://github.com/amandagomesdasilva95-hub/saude-mental-trabalho/actions/workflows/pipeline.yml/badge.svg)](https://github.com/amandagomesdasilva95-hub/saude-mental-trabalho/actions/workflows/pipeline.yml)
 
-Estudo de caso de RH: **quem se afasta por saúde mental, por quê, quanto custa e onde a empresa deve agir primeiro**. Um pipeline verifica todo dia se o INSS publicou dados novos e atualiza a análise sozinho.
+Estudo de caso de RH: **quem se afasta por saúde mental, por quê, quanto custa e onde a empresa deve agir primeiro**. Um pipeline procura dados novos do INSS todo dia e atualiza a análise sem trabalho manual.
 
 ### [Abrir o painel](https://amandagomesdasilva95-hub.github.io/saude-mental-trabalho/)
 
 [![Página de insights do painel](imagens/painel.png)](https://amandagomesdasilva95-hub.github.io/saude-mental-trabalho/)
 
-> **Dados reais e públicos:** 12,7 milhões de afastamentos do [INSS](https://dadosabertos.inss.gov.br/dataset/beneficios-concedidos-plano-de-dados-abertos-jun-2023-a-dez-2027), de junho de 2023 a outubro de 2026, e o total de empregados do [IBGE](https://sidra.ibge.gov.br/tabela/4097).
+> **Dados reais e públicos:** 13 milhões de afastamentos do [INSS](https://dadosabertos.inss.gov.br/dataset/beneficios-concedidos-plano-de-dados-abertos-jun-2023-a-dez-2027), de junho de 2023 a novembro de 2026, e o total de empregados do [IBGE](https://sidra.ibge.gov.br/tabela/4097).
 
 ## O problema
 
@@ -18,18 +18,18 @@ O RH sabe que os afastamentos por saúde mental pesam, mas costuma decidir sem t
 
 ## O que os dados mostraram
 
-Empregados com carteira, de novembro de 2025 a outubro de 2026:
+Empregados com carteira, de dezembro de 2025 a novembro de 2026:
 
 | Pergunta | Resposta |
 |---|---|
-| Ainda cresce? | **Parou, em nível alto.** Foram 287.938 afastamentos, 0,9% a menos que no ano anterior. São 14,9% do total, ou 1 em cada 7 |
-| O que mudou? | **Os casos ligados ao trabalho dobraram:** de 14.221 para 28.891 |
-| Quem se afasta mais? | Mulheres: 11,1 por mil empregadas ao ano, contra 4,1 por mil homens |
-| Em que idade pesa mais? | De 30 a 39 anos, 19,6% dos afastamentos são por saúde mental |
+| Ainda cresce? | **Não, mas o nível segue alto.** Foram 281.958 afastamentos, 5% a menos que no ano anterior. São 14,9% do total, ou 1 em cada 7 |
+| O que mudou? | **Os casos ligados ao trabalho dobraram:** de 15.059 para 30.002 |
+| Quem se afasta mais? | Mulheres: 10,9 por mil empregadas ao ano, contra 4,0 por mil homens |
+| Em que idade pesa mais? | De 30 a 39 anos, 19,7% dos afastamentos são por saúde mental |
 | Por qual motivo? | Ansiedade e depressão somam 71% dos casos |
-| Quanto custa? | R$ 6,4 mil de custo direto por afastamento |
+| Quanto custa? | R$ 6,3 mil de custo direto por afastamento |
 
-**A conclusão que muda a decisão:** uma empresa com 500 empregados espera cerca de 3,5 afastamentos por ano, com custo direto de R$ 23 mil. **Só o custo direto não paga um programa caro.** O argumento mais forte é o risco: os casos ligados ao trabalho dobraram, e quem volta desse afastamento tem 12 meses de estabilidade.
+**A conclusão que muda a decisão:** uma empresa com 500 empregados espera cerca de 3,4 afastamentos por ano, com custo direto de R$ 22 mil. **Só o custo direto não paga um programa caro.** O argumento mais forte é o risco: os casos ligados ao trabalho dobraram, e quem volta desse afastamento tem 12 meses de estabilidade.
 
 ## Recomendação para o RH
 
@@ -63,8 +63,9 @@ flowchart LR
 | **O INSS mudou o nome e a ordem das colunas várias vezes** | Acha cada coluna pelo nome aproximado. Se uma sumir, a carga para |
 | Título antes do cabeçalho em alguns meses | Procura em que linha estão os nomes das colunas |
 | O código do benefício troca de coluna | Lê as duas e usa a que tem o código |
-| Registros sem diagnóstico subiram de 1% para 5% | Ficam fora da parcela. Sem isso, o painel mostraria uma queda falsa |
+| Registros sem diagnóstico subiram de 1% para mais de 5% | Ficam fora da parcela. Sem isso, a queda pareceria maior do que é |
 | **O campo de atividade marca quase todos os empregados como "comerciário"** | Descartado: não permite comparar setores |
+| O INSS às vezes recusa ou não responde à consulta | O painel segue com o último mês carregado e avisa na tela |
 | O INSS pode corrigir um mês já publicado | O mês inteiro é substituído, sem duplicar |
 
 **Privacidade:** a data de nascimento é usada só para calcular a idade, e o município não é lido. A tabela com uma linha por pessoa é temporária e some logo depois da soma. O painel não mostra motivo ou idade com menos de 10 casos.
@@ -88,6 +89,7 @@ A empresa paga os 15 primeiros dias e o INSS paga o restante ([Lei 8.213, artigo
 
 - Só aparecem afastamentos longos, em geral acima de 15 dias. Atestados curtos ficam de fora.
 - Os dados mostram quem se afasta, não a causa. A parcela ligada ao trabalho também subiu nas outras doenças, de 12% para 15%, então parte do aumento pode vir da análise do INSS.
+- Parte da queda no total vem do aumento de registros sem diagnóstico.
 - Uma pessoa pode ter mais de um afastamento.
 - O estado pode ser o da agência que analisou o pedido, não o da residência.
 - Esgotamento profissional (burnout) tem outro código e fica fora da conta.
@@ -107,7 +109,7 @@ A empresa paga os 15 primeiros dias e o INSS paga o restante ([Lei 8.213, artigo
 
 ## Testes
 
-- **16 testes no código:** formatos do INSS, mês repetido, mês corrigido, mês incompleto, IBGE fora do ar, custo e privacidade.
+- **18 testes no código:** formatos do INSS, mês repetido, mês corrigido, mês incompleto, INSS e IBGE fora do ar, custo e privacidade.
 - **9 testes nos dados, a cada execução:** o painel só é atualizado se todos passarem.
 
 ## Como executar

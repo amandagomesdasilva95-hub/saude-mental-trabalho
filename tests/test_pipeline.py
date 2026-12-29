@@ -4,15 +4,16 @@ from pathlib import Path
 
 import duckdb
 import pytest
+import requests
 
 RAIZ = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(RAIZ / "src"))
 import custo, extrair, ibge, insights, painel, pipeline  # noqa: E402
 
 AGORA = datetime(2026, 12, 29, 12)
-OUT, NOV = date(2026, 10, 1), date(2026, 11, 1)
+OUT, DEZ = date(2026, 10, 1), date(2026, 12, 1)
 ANTIGO = ["APS", "Espécie", "Espécie_1", "CID", "CID_1", "Dt Nascimento", "Sexo.", "Forma Filiação", "UF", "Dt DCB", "Dt DDB", "Dt DIB"]
-NOVO = ["Espécie (Código)", "Espécie (Nome)", "CID 10 (Código)", "CID 10 (Nome)", "Data Nascimento Titular", "Sexo Titular (Nome)",
+DEZO = ["Espécie (Código)", "Espécie (Nome)", "CID 10 (Código)", "CID 10 (Nome)", "Data Nascimento Titular", "Sexo Titular (Nome)",
         "Forma Filiação (Nome)", "UF (Nome)", "DCB - Data Cessação Benefício", "DDB - Data Despacho Benefício", "DIB - Data Início Benefício"]
 
 
@@ -52,7 +53,7 @@ def planilha(tmp_path, linhas, cabecalho, titulo=True):
     return arquivo
 
 
-@pytest.mark.parametrize("cabecalho", [ANTIGO, NOVO])
+@pytest.mark.parametrize("cabecalho", [ANTIGO, DEZO])
 def test_acha_as_colunas_nos_formatos_do_inss(cabecalho):
     mapa, especies = extrair.mapear(cabecalho)
     assert "DCB" in mapa["dcb"] and "DIB" in mapa["dib"] and "Nascimento" in mapa["nascimento"]
@@ -83,9 +84,9 @@ def test_codigo_da_especie_pode_estar_na_segunda_coluna(tmp_path):
 
 def test_mes_novo_entra_e_repetir_nao_duplica(con):
     antes = valor(con, "select sum(qt_afastamento) from tb_silver_afastamentos")
-    _, r = rodar(con, {NOV: "novo.xlsx"})
+    _, r = rodar(con, {DEZ: "novo.xlsx"})
     depois = valor(con, "select sum(qt_afastamento) from tb_silver_afastamentos")
-    assert r["novos"] == 1 and r["ultimo_mes"] == NOV and depois > antes
+    assert r["novos"] == 1 and r["ultimo_mes"] == DEZ and depois > antes
     _, r = rodar(con)
     assert r["novos"] == 0 and valor(con, "select sum(qt_afastamento) from tb_silver_afastamentos") == depois
 
@@ -102,14 +103,28 @@ def test_mes_incompleto_nao_e_publicado(con):
         con.execute("delete from tmp_afastamentos where random() < 0.9")
     antes = valor(con, "select sum(qt_afastamento) from tb_silver_afastamentos")
     with pytest.raises(RuntimeError, match="volume fora do comum"):
-        rodar(con, {NOV: "novo.xlsx"}, poucas)
+        rodar(con, {DEZ: "novo.xlsx"}, poucas)
     assert valor(con, "select sum(qt_afastamento) from tb_silver_afastamentos") == antes
-    assert NOV not in enderecos(con)
+    assert DEZ not in enderecos(con)
 
 
 def test_mes_pulado_e_acusado(con):
     with pytest.raises(RuntimeError, match="mês faltando"):
-        rodar(con, {date(2026, 12, 1): "dezembro.xlsx"})
+        rodar(con, {date(2027, 1, 1): "janeiro.xlsx"})
+
+
+def test_inss_fora_do_ar_mantem_o_painel_e_avisa(con):
+    def recusa():
+        raise requests.HTTPError("403")
+    lista, r = pipeline.executar(con, AGORA, listar=recusa, carregar=falso_mes, empregos=lambda: [])
+    assert len(lista) == 6 and not r["fonte_ok"] and "INSS não respondeu" in painel.relatorio(lista, r)
+
+
+def test_le_os_links_da_pagina_do_inss():
+    item = '<li class="resource-item"><a title="Benefícios concedidos Março 2026"></a><a href="https://x.gov/mar%C3%A7o.xlsx">Baixar</a></li>'
+    assert extrair.ler_pagina(item) == {date(2026, 3, 1): "https://x.gov/mar%C3%A7o.xlsx"}
+    with pytest.raises(RuntimeError, match="nenhum arquivo"):
+        extrair.ler_pagina("<html></html>")
 
 
 def test_ibge_fora_do_ar_mantem_o_ultimo_dado(con):
@@ -133,7 +148,7 @@ def test_sem_diagnostico_nao_entra_na_parcela(con):
     rodar(con)
     a = insights.periodos(con)[0]
     qt, sem, sm = con.execute("""select sum(qt_afastamento), sum(qt_sem_diagnostico), sum(qt_saude_mental) from tb_gold_meses
-        where dt_mes > date '2025-10-01'""").fetchone()
+        where dt_mes > (select max(dt_mes) - interval 12 month from tb_gold_meses)""").fetchone()
     assert a["parcela"] == pytest.approx(float(sm) / float(qt - sem))
 
 

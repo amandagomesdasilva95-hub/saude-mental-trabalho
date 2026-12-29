@@ -77,7 +77,7 @@ function custo(salario, dias, adicional) {
 const ONDE = {trabalho: 4, tendencia: 1, custo: 5, sexo: 2, idade: 2, motivos: 3};
 const ABAS = [
   ["Insights", () => ({
-    frase: `O que os dados mostram e o que o RH deve fazer. Dados até ${rot(D.resumo.ultimo_mes)}.`, cartoes: [],
+    frase: `O que os dados mostram e o que o RH deve fazer. Dados até ${rot(D.resumo.ultimo_mes)}.` + (D.resumo.fonte_ok ? "" : " O INSS não respondeu à última consulta."), cartoes: [],
     graf() { $(".grafs").classList.add("ins"); for (const i of D.insights) { const b = document.createElement("button"); b.type = "button"; b.title = i.importa + "\nLimite: " + i.limite;
       b.innerHTML = `<small>${esc(i.tema)}</small><strong>${esc(i.destaque)}</strong><b>${esc(i.titulo)}</b><span><em>O que fazer:</em> ${esc(i.fazer)}</span>`; b.onclick = () => { aba = ONDE[i.cd]; desenhar(); }; $(".grafs").append(b); } }})],
   ["Tendência", c => { const v = s(c.a, "qt_saude_mental") / s(c.b, "qt_saude_mental") - 1, pa = parcela(c.a), pb = parcela(c.b), d = pa - pb; return {
@@ -120,8 +120,8 @@ const ABAS = [
       barras("De onde vem o custo de cada afastamento", [{nome: "Quem cobre a ausência", v: k.cobertura}, {nome: "15 dias pagos pela empresa", v: k.pagos}, {nome: "FGTS", v: k.fgts}].sort((a, b) => b.v - a.v), mil, false); }}; }],
   ["Pipeline", () => { const r = D.resumo, sem = MESES.map(m => { const l = D.meses.filter(x => x.dt_mes === m); return [rot(m), div(s(l, "qt_sem_diagnostico"), s(l, "qt_afastamento"))]; }), u = sem[sem.length - 1][1]; return {
     frase: `${num(r.lidos)} afastamentos lidos em ${num(r.meses)} arquivos do INSS, somados sem guardar dados de pessoas.`,
-    acao: u > .04 ? `atenção à fonte: os registros sem diagnóstico chegaram a ${pct(u)}. Compare parcelas só entre quem tem diagnóstico.` : "a fonte está estável. Mantenha a verificação diária.",
-    cartoes: [["Último mês do INSS", rot(r.ultimo_mes), num(r.meses) + " meses carregados"], ["Última verificação", quando(r.referencia), "todos os dias"], ["Meses novos", num(r.novos), "na última execução"], ["Testes de qualidade", Object.values(r.testes).filter(x => !x).length + " de " + Object.keys(r.testes).length, "aprovados"]],
+    acao: !r.fonte_ok ? "o INSS não respondeu à última consulta. Confira na página oficial se já saiu um mês mais novo." : u > .04 ? `atenção à fonte: os registros sem diagnóstico chegaram a ${pct(u)}. Compare parcelas só entre quem tem diagnóstico.` : "a fonte está estável. Mantenha a verificação diária.",
+    cartoes: [["Último mês do INSS", rot(r.ultimo_mes), num(r.meses) + " meses carregados"], ["Última execução", quando(r.referencia), r.fonte_ok ? "INSS respondeu" : "INSS não respondeu"], ["Meses novos", num(r.novos), "na última execução"], ["Testes de qualidade", Object.values(r.testes).filter(x => !x).length + " de " + Object.keys(r.testes).length, "aprovados"]],
     graf() { linhas("Registros sem diagnóstico na fonte", [{nome: "Sem diagnóstico", cor: ROXO, dados: sem}], pct);
       tabela("Últimos meses carregados (todos os segurados)", ["Mês", "Afastamentos", "Saúde mental"], D.cargas.slice(0, 10).map(l => [rot(l.dt_mes), num(l.qt_afastamento_total), num(l.qt_saude_mental_total)])); }}; }]];
 const FONTES = ["Fonte: INSS e IBGE. Só empregados com carteira. Clique em um insight para ver a evidência. Passe o mouse para ver os limites.", "A parcela não conta registros sem diagnóstico. Uma pessoa pode ter mais de um afastamento. Fonte: INSS.",

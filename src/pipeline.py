@@ -6,6 +6,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import duckdb
+import requests
 
 import extrair
 import ibge
@@ -53,7 +54,11 @@ def executar(con, agora, listar=extrair.listar, carregar=carregar_mes, empregos=
     """Tudo ou nada: se a leitura ou um teste falhar, o banco volta ao estado anterior."""
     carregados = dict(con.execute("select dt_mes, ds_endereco from tb_controle_meses").fetchall())
     # mês novo ou arquivo trocado pelo INSS
-    pendentes = {m: e for m, e in listar().items() if carregados.get(m) != e}
+    try:
+        pendentes, fonte_ok = {m: e for m, e in listar().items() if carregados.get(m) != e}, True
+    except requests.RequestException as erro:  # o INSS recusou ou não respondeu: o painel segue com o último dado e avisa
+        print(f"::warning::INSS indisponível, mantidos os meses já carregados: {erro}")
+        pendentes, fonte_ok = {}, False
     try:
         linhas = empregos()
     except Exception as erro:  # o IBGE só muda a cada trimestre: se estiver fora do ar, vale o último dado
@@ -78,7 +83,7 @@ def executar(con, agora, listar=extrair.listar, carregar=carregar_mes, empregos=
         con.execute("rollback")
         raise
     ultimo, total, lidos = con.execute("select max(dt_mes), count(*), sum(qt_afastamento_total) from tb_controle_meses").fetchone()
-    return lista, {"referencia": agora, "ultimo_mes": ultimo, "meses": total, "lidos": int(lidos), "novos": len(pendentes), "testes": testes}
+    return lista, {"referencia": agora, "ultimo_mes": ultimo, "meses": total, "lidos": int(lidos), "novos": len(pendentes), "fonte_ok": fonte_ok, "testes": testes}
 
 
 if __name__ == "__main__":

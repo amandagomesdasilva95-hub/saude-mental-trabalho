@@ -8,10 +8,11 @@ import re
 import time
 import unicodedata
 from datetime import date
+from html import unescape
 
 import requests
 
-CATALOGO = "https://dadosabertos.inss.gov.br/api/3/action/package_show?id=beneficios-concedidos-plano-de-dados-abertos-jun-2023-a-dez-2027"
+PAGINA = "https://dadosabertos.inss.gov.br/dataset/beneficios-concedidos-plano-de-dados-abertos-jun-2023-a-dez-2027"
 MESES = ["janeiro", "fevereiro", "marco", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"]
 COLUNAS = {  # nome no projeto: trechos aceitos no arquivo
     "cid": ["cid"], "nascimento": ["nascimento"], "sexo": ["sexo"], "filiacao": ["filiacao"], "uf": ["uf"],
@@ -24,18 +25,24 @@ def limpar(texto):
     return re.sub(r"[^a-z0-9]+", " ", texto).strip()
 
 
-def listar():
-    """{mês: endereço do arquivo}, a partir do catálogo oficial."""
-    r = requests.get(CATALOGO, timeout=60)
-    r.raise_for_status()
-    recursos = r.json()["result"]["resources"]
+def ler_pagina(html):
+    """{mês: endereço do arquivo}, a partir da lista de arquivos da página oficial."""
     arquivos = {}
-    for r in recursos:
-        nome = limpar(r["name"])
-        mes, ano = next((i for i, m in enumerate(MESES, 1) if m in nome), None), re.search(r"20\d\d", nome)
-        if mes and ano:
-            arquivos[date(int(ano[0]), mes, 1)] = r["url"]
+    for item in html.split('class="resource-item"')[1:]:
+        nome = limpar(unescape(" ".join(re.findall(r'title="([^"]*)"', item)[:1])))
+        link = re.search(r'href="(https?://[^"]+\.(?:xlsx|csv))"', item, re.I)
+        mes, ano = next((i for i, m in enumerate(MESES, 1) if m in nome.split()), None), re.search(r"20\d\d", nome)
+        if mes and ano and link:
+            arquivos[date(int(ano[0]), mes, 1)] = unescape(link[1])
+    if not arquivos:
+        raise RuntimeError("nenhum arquivo encontrado na página do INSS: o formato pode ter mudado")
     return dict(sorted(arquivos.items()))
+
+
+def listar():
+    r = requests.get(PAGINA, timeout=60)
+    r.raise_for_status()
+    return ler_pagina(r.text)
 
 
 def achar_cabecalho(con, arquivo):

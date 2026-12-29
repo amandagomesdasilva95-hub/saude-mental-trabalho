@@ -36,6 +36,8 @@ def publicar(con, lista, r, destino):
 def relatorio(lista, r):
     partes = ["# Saúde mental e trabalho", "",
               f"Verificado em {r['referencia']:%d/%m/%Y às %Hh%M} (Brasília). Último mês do INSS: {r['ultimo_mes']:%m/%Y}. Meses carregados agora: {num(r['novos'])}.", ""]
+    if not r["fonte_ok"]:
+        partes += ["> **Atenção:** o INSS não respondeu nesta execução. Os números são os do último mês já carregado.", ""]
     for i in lista:
         partes += [f"## {i['destaque']}: {i['titulo']}", "", f"**Por que importa:** {i['importa']}", "", f"**O que fazer:** {i['fazer']}", "", f"**Limite:** {i['limite']}", ""]
     partes += ["## Testes de qualidade", "", "| Teste | Problemas |", "|---|---|", *[f"| {t} | {q} |" for t, q in r["testes"].items()], ""]
