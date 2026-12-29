@@ -16,6 +16,7 @@ import qualidade
 
 RAIZ = Path(__file__).resolve().parents[1]
 DADOS = RAIZ / "dados"
+TABELAS = ["tb_silver_afastamentos", "tb_controle_meses", "tb_silver_empregos"]
 GOLD = ["tb_gold_meses", "tb_gold_motivos", "tb_gold_idades", "tb_gold_taxas"]
 
 
@@ -30,9 +31,15 @@ def abrir(arquivo, dados=DADOS):
             qt_saude_mental_total int, qt_afastamento_empregado int, ts_carga_utc timestamp);
         create table if not exists tb_silver_empregos (nm_uf varchar, tp_sexo varchar, qt_empregado int, vl_salario_med_brl double, cd_trimestre varchar)""")
     if dados and not con.execute("select count(*) from tb_controle_meses").fetchone()[0]:
-        for tabela in ("tb_silver_afastamentos", "tb_controle_meses", "tb_silver_empregos"):
+        for tabela in TABELAS:
             con.execute(f"insert into {tabela} by name from read_parquet('{dados}/{tabela}.parquet')")
     return con
+
+
+def salvar(con, dados=DADOS):
+    """Grava os totais no repositório. A execução no GitHub parte deles."""
+    for tabela in TABELAS:
+        con.execute(f"copy (from {tabela} order by all) to '{dados}/{tabela}.parquet' (format parquet, compression zstd)")
 
 
 def gravar_mes(con, mes, endereco):
@@ -90,9 +97,12 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--banco", type=Path, default=RAIZ / "lake/saude_mental.duckdb")
     p.add_argument("--saida", type=Path, default=RAIZ / "saida")
+    p.add_argument("--salvar", action="store_true", help="grava os totais em dados/, para enviar ao GitHub")
     a = p.parse_args()
     banco = abrir(a.banco)
     lista, resumo = executar(banco, datetime.now(ZoneInfo("America/Sao_Paulo")).replace(tzinfo=None, microsecond=0))
+    if a.salvar and resumo["novos"]:
+        salvar(banco)
     a.saida.mkdir(parents=True, exist_ok=True)
     painel.publicar(banco, lista, resumo, a.saida / "painel")
     texto = painel.relatorio(lista, resumo)

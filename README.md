@@ -4,7 +4,7 @@
 
 [![Pipeline](https://github.com/amandagomesdasilva95-hub/saude-mental-trabalho/actions/workflows/pipeline.yml/badge.svg)](https://github.com/amandagomesdasilva95-hub/saude-mental-trabalho/actions/workflows/pipeline.yml)
 
-Estudo de caso de RH: **quem se afasta por saúde mental, por quê, quanto custa e onde a empresa deve agir primeiro**. Um pipeline procura dados novos do INSS todo dia e atualiza a análise sem trabalho manual.
+Estudo de caso de RH: **quem se afasta por saúde mental, por quê, quanto custa e onde a empresa deve agir primeiro**. Um pipeline baixa os dados do INSS, soma, testa e atualiza painel e insights.
 
 ### [Abrir o painel](https://amandagomesdasilva95-hub.github.io/saude-mental-trabalho/)
 
@@ -48,7 +48,7 @@ O painel tem um **simulador**: com número de empregados, salário e custo do pr
 
 ```mermaid
 flowchart LR
-    A[INSS e IBGE<br>verificação diária] --> B{Mês novo ou<br>corrigido?}
+    A[INSS e IBGE<br>fontes oficiais] --> B{Mês novo ou<br>corrigido?}
     B -->|sim| S[Silver<br>totais por mês,<br>sem pessoas]
     B -->|não| G
     S --> G[Gold<br>regras de negócio]
@@ -65,7 +65,7 @@ flowchart LR
 | O código do benefício troca de coluna | Lê as duas e usa a que tem o código |
 | Registros sem diagnóstico subiram de 1% para mais de 5% | Ficam fora da parcela. Sem isso, a queda pareceria maior do que é |
 | **O campo de atividade marca quase todos os empregados como "comerciário"** | Descartado: não permite comparar setores |
-| O INSS às vezes recusa ou não responde à consulta | O painel segue com o último mês carregado e avisa na tela |
+| **O INSS recusa consultas vindas dos servidores do GitHub** | O mês novo é carregado fora do GitHub, com um comando. No GitHub, o painel usa os totais já salvos e avisa na tela |
 | O INSS pode corrigir um mês já publicado | O mês inteiro é substituído, sem duplicar |
 
 **Privacidade:** a data de nascimento é usada só para calcular a idade, e o município não é lido. A tabela com uma linha por pessoa é temporária e some logo depois da soma. O painel não mostra motivo ou idade com menos de 10 casos.
@@ -109,7 +109,7 @@ A empresa paga os 15 primeiros dias e o INSS paga o restante ([Lei 8.213, artigo
 
 ## Testes
 
-- **18 testes no código:** formatos do INSS, mês repetido, mês corrigido, mês incompleto, INSS e IBGE fora do ar, custo e privacidade.
+- **19 testes no código:** formatos do INSS, mês repetido, mês corrigido, mês incompleto, INSS e IBGE fora do ar, custo e privacidade.
 - **9 testes nos dados, a cada execução:** o painel só é atualizado se todos passarem.
 
 ## Como executar
@@ -121,6 +121,16 @@ python -m http.server -d saida/painel
 ```
 
 Depois, abra `http://localhost:8000`. A primeira execução parte dos totais em `dados/`.
+
+### Carregar um mês novo
+
+O INSS publica um arquivo por mês. Este comando acha o mês que falta, carrega, testa e grava os totais em `dados/`:
+
+```bash
+python src/pipeline.py --salvar
+```
+
+Ao enviar `dados/` para o GitHub, o painel é testado e publicado de novo automaticamente.
 
 **Tecnologias:** Python, SQL, DuckDB, API REST, pytest, JavaScript, GitHub Actions e GitHub Pages.
 

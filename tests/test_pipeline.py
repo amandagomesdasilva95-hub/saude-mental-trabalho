@@ -127,6 +127,14 @@ def test_le_os_links_da_pagina_do_inss():
         extrair.ler_pagina("<html></html>")
 
 
+def test_totais_salvos_permitem_recomecar(con, tmp_path):
+    rodar(con, {DEZ: "novo.xlsx"})
+    pipeline.salvar(con, tmp_path)
+    novo = pipeline.abrir(":memory:", tmp_path)
+    assert enderecos(novo) == enderecos(con)
+    assert valor(novo, "select sum(qt_dia_afastado) from tb_silver_afastamentos") == valor(con, "select sum(qt_dia_afastado) from tb_silver_afastamentos")
+
+
 def test_ibge_fora_do_ar_mantem_o_ultimo_dado(con):
     def fora():
         raise ConnectionError("fora do ar")

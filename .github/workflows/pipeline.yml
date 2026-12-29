@@ -2,7 +2,7 @@ name: Pipeline
 
 on:
   schedule:
-    - cron: "23 11 * * *"  # todo dia, às 8h23 em Brasília: o INSS não tem data fixa para publicar
+    - cron: "23 11 * * 1"  # segunda-feira, às 8h23 em Brasília
   push:
     branches: [main]
     paths-ignore: ["README.md", "imagens/**"]
